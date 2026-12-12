@@ -9,13 +9,17 @@ approve all simulated refunds.
 
 - FastAPI backend and responsive React/TypeScript browser frontend
 - PostgreSQL for application data and pgvector for policy retrieval
-- Policy answers with citations
+- Document RAG over synthetic PDFs and curated wiki/policy content, with citations
+- Bounded Agentic RAG using authorized tools; optional hybrid vector-and-graph RAG study
 - ReAct and LangGraph workflows with human approval
 - Restricted MCP tools
 - Backend pytest tests and GitHub Actions CI
 
 All data is synthetic. The project does not connect to real payment providers or issue
 real refunds.
+
+Live customer and commerce data comes from authorized APIs, not the vector index. Public
+web retrieval is optional, allowlisted, and disabled by default.
 
 ## Project documents
 
@@ -24,4 +28,5 @@ real refunds.
 
 ## Current status
 
-Planning. See `docs/STATUS.md` before continuing implementation.
+Phase 0 - repository and foundation in progress. See `docs/STATUS.md` for the current
+checkpoint.
