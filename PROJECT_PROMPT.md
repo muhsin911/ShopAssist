@@ -358,6 +358,17 @@ Every tool runs as the authenticated caller and uses the same service-layer auth
 and audit logic as the REST API. Validate inputs and results. Cap output size. Never
 expose raw SQL, shell, or unrestricted administrative tools.
 
+Keep retrieval sources distinct:
+- `search_policies` searches approved, indexed documents.
+- Live order, shipment, ticket, and return facts come from authorized domain services or
+  typed API tools at request time; do not use vector search as the source of truth for
+  customer-specific operational data.
+- Add external APIs only through explicit, typed, least-privilege adapters. Never give a
+  model arbitrary HTTP, URL-fetch, SQL, shell, or credential-bearing access.
+- Public web retrieval is an optional later learning exercise, disabled by default. If
+  added, restrict it to an allowlist, bound time and response size, preserve source URLs
+  and retrieval timestamps, and test with a fake adapter rather than live internet.
+
 First implement a bounded plain-Python ReAct loop:
 observe permitted context → select an allowed tool or final response → validate arguments
 → execute the tool as the caller → inspect result → continue, stop, or ask a human.
@@ -377,6 +388,25 @@ human escalation.
 ## 17. RAG with PostgreSQL and pgvector
 
 Use PostgreSQL with the pgvector extension. Do not add Qdrant.
+
+Teach retrieval in stages and keep the terms distinct:
+- **Document RAG (core):** retrieve approved PDF and curated wiki/policy content by
+  chunking, embeddings, metadata filters, and pgvector similarity; answer with citations.
+- **Hybrid vector + graph retrieval (optional):** combine pgvector similarity with
+  traversal over synthetic entity/relationship data in one retrieval service. Merge and
+  deduplicate evidence while preserving provenance and citations, then compare results
+  with vector-only document RAG. The graph augments rather than replaces the baseline.
+- **Agentic RAG (later):** this is the orchestration pattern, not a separate index. In the
+  bounded ReAct/LangGraph phases, the workflow may choose the document-RAG or hybrid
+  retrieval service and typed, authorized read-only tools. This is controlled tool
+  selection, not permission for unrestricted browsing or autonomous actions.
+
+The Phase 4 document sources are synthetic PDFs and curated wiki/policy pages or exports.
+Record source type, stable identifier or canonical URL, version, retrieval/publication
+time when available, audience, and section. Public-web ingestion or search is optional,
+allowlisted, and deferred; never crawl arbitrary URLs. Keep API responses for live
+customer and commerce data out of the vector index and retrieve them through authorized
+domain services.
 
 RAG document lifecycle:
 - draft
@@ -672,14 +702,17 @@ Add fake/local/optional hosted provider interface, versioned prompts, structured
 bounded retries, internal tool registry, ticket tool, order tools, simulated SSE streaming,
 and basic Langfuse traces. Test with the fake provider.
 
-### Phase 4 — RAG with pgvector
-Add policy lifecycle, ingestion, SHA-256 deduplication, chunking, embeddings interface,
-pgvector indexing, cosine retrieval, authorization filters, citations, re-indexing, and
-policy administration UI. Do not add Qdrant.
+### Phase 4 — Document RAG with pgvector
+Add policy lifecycle, synthetic PDF and curated wiki/policy ingestion, SHA-256
+deduplication, chunking, embeddings interface, pgvector indexing, cosine retrieval,
+authorization filters, citations, re-indexing, and policy administration UI. Start with
+standard document RAG; do not add Qdrant, public-web crawling, or a knowledge graph here.
 
-### Phase 5A — Plain-Python ReAct
-Implement and test the bounded ReAct loop, role-specific tool allowlists, action records,
-concise rationale, and human escalation.
+### Phase 5A — Agentic RAG with plain-Python ReAct
+Build on the document-RAG baseline. Implement and test the bounded ReAct loop, role-specific
+tool allowlists, policy retrieval, authorized read-only domain/API tools, action records,
+concise rationale, and human escalation. An allowlisted public-web retrieval tool is an
+optional exercise, must be disabled by default, and must use a fake adapter in tests.
 
 ### Phase 5B — LangGraph and human approval
 Rebuild the workflow in LangGraph with PostgreSQL checkpointing, refund approval pause,
@@ -698,6 +731,15 @@ Review authorization, redaction, error handling, migrations from scratch, depend
 secret scans, manual accessibility checklist, README, architecture, threat notes, setup,
 troubleshooting, and `docs/STATUS.md`. Run full backend pytest and static frontend checks.
 Build images without publishing them.
+
+### Optional Phase 9 — Hybrid vector and graph retrieval
+Only after the core phases and with explicit approval, build a small experiment using
+synthetic policy/product entities and relationships. Store graph data in PostgreSQL unless
+there is a separately approved reason for another database. In one retrieval service,
+combine pgvector search with bounded graph traversal for selected multi-hop questions;
+merge and deduplicate evidence while preserving citations. Compare against vector-only
+document RAG. Clearly explain that this is a scoped GraphRAG-style exercise, not a full
+GraphRAG platform. Agentic RAG may call this hybrid service as a bounded tool.
 
 ## 29. Phase report
 
